@@ -109,5 +109,9 @@
     "vite": "^8.4.4",
     "vitest": "^4.1.12"
   },
-  "packageManager": "pnpm@10.18.0"
+  "packageManager": "pnpm@10.18.0",
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=10.0.0"
+  }
 }

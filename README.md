@@ -41,7 +41,7 @@ The user-provided `Tehran_metro_2026.jpg` is displayed as a network-map referenc
 
 ## Deployment
 
-The project is configured for private Manus preview; publishing is separate. Vercel deployment can use the static output (`pnpm build:static`, output `dist/public`) after setting a Node/pnpm build environment. The service worker and manifest are application-owned. Static deployment does not enable geocoding, pedestrian routing, live transit data or API keys.
+The project is configured for private Manus preview; publishing is separate. Vercel deployment uses the static output: a root [`vercel.json`](vercel.json) sets the build command to `pnpm build:static` and the output directory to `dist/public` (install uses `pnpm install --frozen-lockfile`). The Node version is constrained by the `engines` field in `package.json` (Vite 8 requires Node ≥ 20.19). Import the repository in Vercel (or run `vercel --prod`); no environment variables are required for the static build. The service worker and manifest are application-owned. Static deployment does not enable geocoding, pedestrian routing, live transit data or API keys.
 
 ## Structure
 
