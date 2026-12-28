@@ -1,0 +1,25 @@
+import stationsRaw from '../data/stations.json';import linesRaw from '../data/lines.json';import graphRaw from '../data/graph.json';
+export type Station={id:string;names:{en:string;fa:string};location:{lat:number;lng:number};status:string};
+export type Line={id:string;code:string;names:{en:string;fa:string};color:string};
+export const stations=stationsRaw as Station[], lines=linesRaw as Line[];
+const byId=new Map(stations.map(s=>[s.id,s]));
+export function norm(s:string){return s.toLocaleLowerCase().normalize('NFKC').replace(/[\u064a\u0649]/g,'ی').replace(/\u0643/g,'ک').replace(/[\u200c\u200f\u0640]/g,'').replace(/[^\p{L}\p{N}]/gu,'')}
+const aliasByStation=new Map<string,string[]>();
+for(const [alias,stationId] of Object.entries((graphRaw as any).aliases??{})){
+  if(typeof alias==='string'&&typeof stationId==='string'&&byId.has(stationId)){
+    const current=aliasByStation.get(stationId)??[];
+    current.push(alias);
+    aliasByStation.set(stationId,current);
+  }
+}
+export function searchStations(q:string){const n=norm(q);if(!n)return [];return stations.map(s=>({s,score:[s.names.en,s.names.fa,...(aliasByStation.get(s.id)??[])].map(x=>norm(x)).reduce((m,x)=>Math.min(m,x===n?0:x.startsWith(n)?1:x.includes(n)?2:9),9)})).filter(x=>x.score<9).sort((a,b)=>a.score-b.score||a.s.names.en.localeCompare(b.s.names.en)).slice(0,8).map(x=>x.s)}
+type Node={key:string;station:Station;line:Line};type Edge={to:string;cost:number;kind:'ride'|'transfer'};
+const nodes=new Map<string,Node>(),adj=new Map<string,Edge[]>();
+for(const route of (graphRaw as any).routes){const line=lines.find(l=>l.id===route.lineId);if(!line)continue;const seq=route.stops.map((x:any)=>byId.get(x.stationId)).filter(Boolean) as Station[];for(const s of seq){const key=`${s.id}|${line.id}`;nodes.set(key,{key,station:s,line});adj.set(key,[])}for(let i=0;i<seq.length-1;i++){const a=`${seq[i].id}|${line.id}`,b=`${seq[i+1].id}|${line.id}`;adj.get(a)!.push({to:b,cost:3,kind:'ride'});adj.get(b)!.push({to:a,cost:3,kind:'ride'})}}
+// Shared station IDs with distinct line-platform nodes represent the source's line-interchange assignments.
+for(const s of stations){const at=[...nodes.values()].filter(n=>n.station.id===s.id);for(let i=0;i<at.length;i++)for(let j=i+1;j<at.length;j++){adj.get(at[i].key)!.push({to:at[j].key,cost:5,kind:'transfer'});adj.get(at[j].key)!.push({to:at[i].key,cost:5,kind:'transfer'})}}
+export function validateGraph(){const errors:string[]=[];if(new Set(stations.map(s=>s.id)).size!==stations.length)errors.push('Duplicate station IDs');for(const s of stations)if(!Number.isFinite(s.location.lat)||s.location.lat<35||s.location.lat>36||s.location.lng<50||s.location.lng>52)errors.push(`Invalid coordinate: ${s.id}`);for(const n of nodes.values())if(!adj.get(n.key)?.length)errors.push(`Isolated platform: ${n.key}`);return errors}
+export type Journey={steps:{station:Station;line:Line;kind:'ride'|'transfer';direction:string}[];stops:number;transfers:number;minutes:number;distanceKm:number};
+export function route(from:string,to:string,preference:'fastest'|'fewest'|'least'='fastest'):Journey|null{if(from===to)return null;const starts=[...nodes.values()].filter(n=>n.station.id===from),ends=new Set([...nodes.values()].filter(n=>n.station.id===to).map(n=>n.key));if(!starts.length||!ends.size)return null;const dist=new Map<string,number>(),prev=new Map<string,{key:string;edge:Edge}>(),open=new Set<string>();starts.forEach(n=>{dist.set(n.key,0);open.add(n.key)});while(open.size){let cur='';let best=Infinity;for(const k of open){const d=dist.get(k)!;if(d<best){best=d;cur=k}}if(ends.has(cur))break;open.delete(cur);for(const e of adj.get(cur)||[]){const multiplier=(preference==='fewest'||preference==='least')&&e.kind==='transfer'?35:1;const nd=best+e.cost*multiplier;if(nd<(dist.get(e.to)??Infinity)){dist.set(e.to,nd);prev.set(e.to,{key:cur,edge:e});open.add(e.to)}}}const end=[...ends].sort((a,b)=>(dist.get(a)??Infinity)-(dist.get(b)??Infinity))[0];if(!Number.isFinite(dist.get(end)))return null;const path:string[]=[end];while(prev.has(path[0]))path.unshift(prev.get(path[0])!.key);const steps=path.map((k,i)=>{const n=nodes.get(k)!;const e=i?prev.get(k)!.edge:({kind:'ride'} as Edge);return{station:n.station,line:n.line,kind:e.kind,direction:''}});for(let i=0;i<steps.length;i++){let j=i+1;while(j<steps.length&&steps[j].line.id===steps[i].line.id)j++;const dest=steps[j-1]?.station.names.en;steps[i].direction=dest||steps[i].station.names.en}const rides=steps.filter(s=>s.kind==='ride').length,transfers=steps.filter(s=>s.kind==='transfer').length;return{steps,stops:Math.max(0,steps.length-1-transfers),transfers,minutes:Math.round(4+rides*3+transfers*5),distanceKm:0}}
+export function haversine(a:{lat:number;lng:number},b:{lat:number;lng:number}){const r=6371,p=Math.PI/180,dl=(b.lat-a.lat)*p,dg=(b.lng-a.lng)*p,x=Math.sin(dl/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dg/2)**2;return 2*r*Math.asin(Math.sqrt(x))}
+export function nearest(pos:{lat:number;lng:number},n=5){return stations.map(s=>({station:s,km:haversine(pos,s.location)})).sort((a,b)=>a.km-b.km).slice(0,n)}
