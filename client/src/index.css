@@ -5,3 +5,11 @@
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 .image-zoom picture{display:grid;place-items:center;width:100%;height:100%}
+
+.geo-map-area{position:relative}
+.geo-confirm-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #2c3d52;border-bottom:1px solid #2c3d52;background:#131f2f;color:#cfe0ee;font-size:10px}
+.geo-confirm-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.geo-confirm-bar button{border:1px solid #354961;background:#18273a;color:#c4d4e4;border-radius:7px;padding:5px 10px;font-size:10px}
+.geo-confirm-bar button:first-child{border-color:#21d3bd;color:#21d3bd}
+.geo-resize-grip{position:absolute;right:8px;bottom:8px;width:18px;height:18px;display:grid;place-items:center;color:#8ea0b5;font-size:12px;cursor:ns-resize;touch-action:none;user-select:none}
+.geo-resize-grip:hover{color:#fff}
